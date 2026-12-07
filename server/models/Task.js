@@ -1,5 +1,7 @@
 import mongoose from 'mongoose'
 
+export const VALID_PRIORITIES = ['High', 'Medium', 'Low']
+
 const taskSchema = new mongoose.Schema(
   {
     userId: {
@@ -30,11 +32,20 @@ const taskSchema = new mongoose.Schema(
     done: {
       type: Boolean,
       default: false
+    },
+    dueDate: {
+      type: Date,
+      default: null
+    },
+    priority: {
+      type: String,
+      enum: VALID_PRIORITIES,
+      default: 'Medium'
     }
   },
   {
     versionKey: false,
-    timestamps: false,
+    timestamps: true,
     toJSON: {
       transform: (doc, ret) => {
         delete ret._id

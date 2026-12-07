@@ -1,0 +1,284 @@
+/* PlannerView.css - Scoped styling for UniFlow Dedicated Planner Page */
+
+.planner-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.planner-header-row {
+  margin-bottom: 4px;
+}
+
+.planner-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.planner-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #7c69ee 0%, #6954e5 100%);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(118, 99, 233, 0.25);
+  transition: transform 0.12s ease, box-shadow 0.15s ease, background 0.15s ease;
+  white-space: nowrap;
+}
+
+.planner-add-btn:hover {
+  background: linear-gradient(135deg, #705ce9 0%, #5d47dd 100%);
+  box-shadow: 0 6px 16px rgba(118, 99, 233, 0.32);
+  transform: translateY(-1px);
+}
+
+.planner-add-btn:active {
+  transform: translateY(0);
+}
+
+.planner-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Toolbar: Search + Filters */
+.planner-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.planner-search-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 220px;
+  max-width: 380px;
+  background: #f8f8fc;
+  border: 1px solid #e6e5f2;
+  border-radius: 10px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.planner-search-wrapper:focus-within {
+  background: #ffffff;
+  border-color: #8273f5;
+  box-shadow: 0 0 0 3px rgba(130, 115, 245, 0.14);
+}
+
+.planner-search-icon {
+  position: absolute;
+  left: 12px;
+  color: #9696aa;
+  pointer-events: none;
+}
+
+.planner-search-input {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 9px 34px 9px 36px;
+  font-size: 12px;
+  color: #24243b;
+  outline: none;
+}
+
+.planner-search-input::placeholder {
+  color: #a6a6b8;
+}
+
+.planner-search-clear {
+  position: absolute;
+  right: 8px;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #9696aa;
+  padding: 0;
+}
+
+.planner-search-clear:hover {
+  background: #ecebf7;
+  color: #24243b;
+}
+
+/* Filter Tabs */
+.planner-filter-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: #f3f2fa;
+  border-radius: 10px;
+}
+
+.planner-filter-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 7px;
+  padding: 7px 12px;
+  background: transparent;
+  color: #74738a;
+  font-size: 11.5px;
+  font-weight: 600;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.planner-filter-tab:hover {
+  color: #24243b;
+}
+
+.planner-filter-tab.active {
+  background: #ffffff;
+  color: #6c59df;
+  box-shadow: 0 2px 6px rgba(39, 36, 85, 0.06);
+}
+
+.planner-filter-count {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #e9e6fc;
+  color: #6c59df;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.planner-filter-tab:not(.active) .planner-filter-count {
+  background: #e6e5f0;
+  color: #74738a;
+}
+
+.planner-progress-strip {
+  margin-top: -4px;
+}
+
+/* Task Row Enhancements */
+.planner-task-row:last-child {
+  border-bottom: 0;
+}
+
+.planner-title-done {
+  text-decoration: line-through;
+  color: #9696a9;
+}
+
+.planner-task-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.planner-subject-badge {
+  font-size: 10px;
+  color: #8c8ba0;
+}
+
+.planner-status-pill {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.planner-status-pill.pending {
+  background: #f5f3ff;
+  color: #7866e4;
+}
+
+.planner-status-pill.done {
+  background: #e6f8f0;
+  color: #2c9671;
+}
+
+/* Empty & Filtered States */
+.planner-empty-state {
+  padding: 40px 16px;
+  gap: 8px;
+}
+
+.planner-empty-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #3b3a52;
+}
+
+.planner-empty-subtitle {
+  font-size: 11px;
+  color: #9897aa;
+  max-width: 340px;
+}
+
+.planner-empty-action-btn,
+.planner-clear-filters-btn {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid #dcd8f3;
+  background: #faf9ff;
+  color: #6954e5;
+  font-size: 11px;
+  font-weight: 600;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.planner-empty-action-btn:hover,
+.planner-clear-filters-btn:hover {
+  background: #f0edff;
+  border-color: #c8c1f0;
+}
+
+/* Responsive Adjustments */
+@media (max-width: 760px) {
+  .planner-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .planner-search-wrapper {
+    max-width: none;
+  }
+
+  .planner-filter-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    width: 100%;
+  }
+
+  .planner-filter-tab {
+    justify-content: center;
+    padding: 7px 8px;
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 480px) {
+  .planner-header-actions {
+    width: 100%;
+  }
+
+  .planner-add-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+

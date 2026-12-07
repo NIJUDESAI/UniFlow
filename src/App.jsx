@@ -18,15 +18,19 @@ import {
   Loader2,
   AlertCircle,
   RefreshCw,
-  LogOut
+  LogOut,
+  Pencil,
+  Trash2,
+  ListTodo
 } from 'lucide-react'
 import { useAuth } from './context/AuthContext.jsx'
 import AuthView from './components/AuthView.jsx'
+import PlannerView from './components/PlannerView.jsx'
 import {
   fetchTasks,
   createTask as apiCreateTask,
   updateTask as apiUpdateTask,
-  deleteTask as apiDeleteTask, // eslint-disable-line no-unused-vars
+  deleteTask as apiDeleteTask,
   checkBackendHealth
 } from './api/taskApi.js'
 import './App.css'
@@ -54,6 +58,7 @@ function Dashboard() {
 
   const navigation = [
     { name: 'Dashboard', icon: LayoutDashboard },
+    { name: 'Planner', icon: ListTodo },
     { name: 'My Studies', icon: BookOpen },
     { name: 'Timetable', icon: CalendarDays },
     { name: 'Assignments', icon: ClipboardCheck },
@@ -120,6 +125,8 @@ function Dashboard() {
 
   // Modal and task form state
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const [editingTask, setEditingTask] = useState(null)
+  const [deletingTaskId, setDeletingTaskId] = useState(null)
   const [taskTitle, setTaskTitle] = useState('')
   const [taskSubject, setTaskSubject] = useState('')
   const [taskTime, setTaskTime] = useState('')
@@ -169,6 +176,7 @@ function Dashboard() {
   }
 
   const openModal = () => {
+    setEditingTask(null)
     setTaskTitle('')
     setTaskSubject('')
     setTaskTime('')
@@ -177,8 +185,20 @@ function Dashboard() {
     setIsModalOpen(true)
   }
 
+  const openEditModal = (task) => {
+    setEditingTask(task)
+    setTaskTitle(task.title || '')
+    setTaskSubject(task.subject || '')
+    setTaskTime(task.time || '')
+    setTitleError('')
+    setTaskFormError(null)
+    setIsModalOpen(true)
+  }
+
   const closeModal = () => {
+    if (submittingTask) return
     setIsModalOpen(false)
+    setEditingTask(null)
     setTaskTitle('')
     setTaskSubject('')
     setTaskTime('')
@@ -186,8 +206,8 @@ function Dashboard() {
     setTaskFormError(null)
   }
 
-  // Handle creating a new task
-  const handleAddTask = async (e) => {
+  // Handle creating or editing a task
+  const handleTaskSubmit = async (e) => {
     e.preventDefault()
 
     const trimmedTitle = taskTitle.trim()
@@ -201,6 +221,8 @@ function Dashboard() {
       return
     }
 
+    if (submittingTask) return
+
     setSubmittingTask(true)
     setTaskFormError(null)
 
@@ -208,37 +230,85 @@ function Dashboard() {
       title: trimmedTitle,
       subject: taskSubject.trim() || 'General',
       time: taskTime.trim() || 'Today',
-      done: false
+      done: editingTask ? Boolean(editingTask.done) : false
     }
 
     try {
-      const newTask = await apiCreateTask(payload, token)
-      setTasks((prevTasks) => [...prevTasks, newTask])
-      closeModal()
+      if (editingTask) {
+        const updatedTask = await apiUpdateTask(editingTask.id, payload, token)
+        setTasks((prevTasks) =>
+          prevTasks.map((task) =>
+            task.id === editingTask.id ? updatedTask : task
+          )
+        )
+      } else {
+        const newTask = await apiCreateTask(payload, token)
+        setTasks((prevTasks) => [...prevTasks, newTask])
+      }
+      setIsModalOpen(false)
+      setEditingTask(null)
+      setTaskTitle('')
+      setTaskSubject('')
+      setTaskTime('')
+      setTitleError('')
       setTasksError(null)
     } catch (error) {
       if (error?.status === 401 || error?.status === 403) {
-        closeModal()
+        setIsModalOpen(false)
+        setEditingTask(null)
         logout()
         return
       }
-      console.error('Failed to create task:', error)
-      setTaskFormError(error.message || 'Failed to save task to backend.')
+      console.error(editingTask ? 'Failed to update task:' : 'Failed to create task:', error)
+      setTaskFormError(
+        error.message || (editingTask ? 'Failed to update task.' : 'Failed to save task to backend.')
+      )
     } finally {
       setSubmittingTask(false)
+    }
+  }
+
+  // Handle deleting a task with confirmation
+  const handleDeleteTask = async (task) => {
+    if (!token || deletingTaskId !== null) return
+
+    const confirmed = window.confirm(`Are you sure you want to delete "${task.title}"?`)
+    if (!confirmed) return
+
+    setDeletingTaskId(task.id)
+    setTasksError(null)
+
+    try {
+      await apiDeleteTask(task.id, token)
+      setTasks((prevTasks) => prevTasks.filter((t) => t.id !== task.id))
+    } catch (error) {
+      if (error?.status === 401 || error?.status === 403) {
+        logout()
+        return
+      }
+      console.error(`Failed to delete task ${task.id}:`, error)
+      setTasksError(`Failed to delete task: ${error.message}`)
+    } finally {
+      setDeletingTaskId(null)
     }
   }
 
   // Close modal with Escape key
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && isModalOpen) {
-        closeModal()
+      if (e.key === 'Escape' && isModalOpen && !submittingTask) {
+        setIsModalOpen(false)
+        setEditingTask(null)
+        setTaskTitle('')
+        setTaskSubject('')
+        setTaskTime('')
+        setTitleError('')
+        setTaskFormError(null)
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isModalOpen])
+  }, [isModalOpen, submittingTask])
 
   const studentInitials = getInitials(user?.name)
   const studentFirstName = user?.name ? user.name.trim().split(' ')[0] : 'there'
@@ -372,173 +442,216 @@ function Dashboard() {
         </header>
 
         <div className="page-content">
-          <section className="welcome-row">
-            <div>
-              <p className="eyebrow">YOUR STUDENT WORKSPACE</p>
-              <h1>
-                {activePage === 'Dashboard'
-                  ? `Good morning, ${studentFirstName}!`
-                  : activePage}
-              </h1>
-              <p className="welcome-subtitle">
-                {activePage === 'Dashboard'
-                  ? "Ready to make today count? Here's your overview."
-                  : `Welcome to your ${activePage.toLowerCase()} workspace.`}
-              </p>
-            </div>
-            <div className="welcome-chips">
-              <button
-                type="button"
-                className={`status-chip ${backendStatus}`}
-                onClick={checkBackendConnection}
-                title="Click to re-check backend connection"
-                aria-label={`Backend connection status: ${
-                  backendStatus === 'connected'
-                    ? 'Backend Connected'
-                    : backendStatus === 'disconnected'
-                      ? 'Backend Disconnected'
-                      : 'Checking connection...'
-                }`}
-              >
-                <span className="status-dot" />
-                <span>
-                  {backendStatus === 'connected' && 'Backend Connected'}
-                  {backendStatus === 'disconnected' && 'Backend Disconnected'}
-                  {backendStatus === 'checking' && 'Checking connection...'}
-                </span>
-              </button>
-              <div className="date-chip"><CalendarDays size={17} /> Your learning journey</div>
-            </div>
-          </section>
-
-          <section className="stats-grid">
-            <div className="stat-card">
-              <div className="stat-top"><span>Attendance</span><div className="stat-icon purple"><CalendarDays size={20} /></div></div>
-              <div className="stat-value">87<span>%</span></div>
-              <div className="stat-foot"><span className="positive"><TrendingUp size={14} /> On track</span><span>Target: 75%</span></div>
-              <div className="progress-track"><div className="progress-fill purple-fill" style={{ width: '87%' }} /></div>
-            </div>
-
-            <div className="stat-card">
-              <div className="stat-top"><span>Tasks completed</span><div className="stat-icon green"><CheckCircle2 size={20} /></div></div>
-              <div className="stat-value">{safeCompletedTasks}<span>/{totalTasks}</span></div>
-              <div className="stat-foot"><span className="positive">Keep going!</span><span>{completionPercentage}% complete</span></div>
-              <div className="progress-track"><div className="progress-fill green-fill" style={{ width: `${completionPercentage}%` }} /></div>
-            </div>
-
-            <div className="stat-card">
-              <div className="stat-top"><span>Study hours</span><div className="stat-icon orange"><Clock size={20} /></div></div>
-              <div className="stat-value">24<span> hrs</span></div>
-              <div className="stat-foot"><span>This week</span><span>Goal: 30 hrs</span></div>
-              <div className="progress-track"><div className="progress-fill orange-fill" style={{ width: '80%' }} /></div>
-            </div>
-
-            <div className="stat-card">
-              <div className="stat-top"><span>Monthly expenses</span><div className="stat-icon blue"><Wallet size={20} /></div></div>
-              <div className="stat-value">₹2,450</div>
-              <div className="stat-foot"><span>Budget remaining</span><span className="positive">₹1,550</span></div>
-              <div className="progress-track"><div className="progress-fill blue-fill" style={{ width: '61%' }} /></div>
-            </div>
-          </section>
-
-          <section className="dashboard-grid">
-            <div className="panel tasks-panel">
-              <div className="panel-heading">
-                <div><h2>Today's tasks</h2><p>Keep your momentum going.</p></div>
-                <button className="text-button" onClick={() => setActivePage('Assignments')}>View all <span>→</span></button>
-              </div>
-
-              {tasksError && (
-                <div className="tasks-error-banner" role="alert">
-                  <div className="tasks-error-text">
-                    <AlertCircle size={15} />
-                    <span>{tasksError}</span>
-                  </div>
-                  <button type="button" className="retry-tasks-btn" onClick={loadTasks}>
-                    <RefreshCw size={11} /> Retry
+          {activePage === 'Planner' ? (
+            <PlannerView
+              tasks={tasks}
+              tasksLoading={tasksLoading}
+              tasksError={tasksError}
+              deletingTaskId={deletingTaskId}
+              onRetry={loadTasks}
+              onToggleTask={toggleTask}
+              onAddTask={openModal}
+              onEditTask={openEditModal}
+              onDeleteTask={handleDeleteTask}
+            />
+          ) : (
+            <>
+              <section className="welcome-row">
+                <div>
+                  <p className="eyebrow">YOUR STUDENT WORKSPACE</p>
+                  <h1>
+                    {activePage === 'Dashboard'
+                      ? `Good morning, ${studentFirstName}!`
+                      : activePage}
+                  </h1>
+                  <p className="welcome-subtitle">
+                    {activePage === 'Dashboard'
+                      ? "Ready to make today count? Here's your overview."
+                      : `Welcome to your ${activePage.toLowerCase()} workspace.`}
+                  </p>
+                </div>
+                <div className="welcome-chips">
+                  <button
+                    type="button"
+                    className={`status-chip ${backendStatus}`}
+                    onClick={checkBackendConnection}
+                    title="Click to re-check backend connection"
+                    aria-label={`Backend connection status: ${
+                      backendStatus === 'connected'
+                        ? 'Backend Connected'
+                        : backendStatus === 'disconnected'
+                          ? 'Backend Disconnected'
+                          : 'Checking connection...'
+                    }`}
+                  >
+                    <span className="status-dot" />
+                    <span>
+                      {backendStatus === 'connected' && 'Backend Connected'}
+                      {backendStatus === 'disconnected' && 'Backend Disconnected'}
+                      {backendStatus === 'checking' && 'Checking connection...'}
+                    </span>
                   </button>
+                  <div className="date-chip"><CalendarDays size={17} /> Your learning journey</div>
                 </div>
-              )}
+              </section>
 
-              {tasksLoading ? (
-                <div className="tasks-status-message">
-                  <Loader2 size={18} className="spin-icon" />
-                  <span>Loading tasks...</span>
+              <section className="stats-grid">
+                <div className="stat-card">
+                  <div className="stat-top"><span>Attendance</span><div className="stat-icon purple"><CalendarDays size={20} /></div></div>
+                  <div className="stat-value">87<span>%</span></div>
+                  <div className="stat-foot"><span className="positive"><TrendingUp size={14} /> On track</span><span>Target: 75%</span></div>
+                  <div className="progress-track"><div className="progress-fill purple-fill" style={{ width: '87%' }} /></div>
                 </div>
-              ) : tasks.length === 0 ? (
-                <div className="tasks-empty-message">
-                  <ClipboardCheck size={24} />
-                  <p>No tasks scheduled for today. Add one below!</p>
+
+                <div className="stat-card">
+                  <div className="stat-top"><span>Tasks completed</span><div className="stat-icon green"><CheckCircle2 size={20} /></div></div>
+                  <div className="stat-value">{safeCompletedTasks}<span>/{totalTasks}</span></div>
+                  <div className="stat-foot"><span className="positive">Keep going!</span><span>{completionPercentage}% complete</span></div>
+                  <div className="progress-track"><div className="progress-fill green-fill" style={{ width: `${completionPercentage}%` }} /></div>
                 </div>
-              ) : (
-                <div className="task-list">
-                  {tasks.map((task) => (
-                    <div className="task-row" key={task.id}>
-                      <button
-                        type="button"
-                        className={`task-check ${task.done ? 'task-done' : ''}`}
-                        onClick={() => toggleTask(task.id)}
-                        aria-label={`Mark "${task.title}" as ${task.done ? 'incomplete' : 'complete'}`}
-                        role="checkbox"
-                        aria-checked={task.done}
-                      >
-                        {task.done && <CheckCircle2 size={17} />}
+
+                <div className="stat-card">
+                  <div className="stat-top"><span>Study hours</span><div className="stat-icon orange"><Clock size={20} /></div></div>
+                  <div className="stat-value">24<span> hrs</span></div>
+                  <div className="stat-foot"><span>This week</span><span>Goal: 30 hrs</span></div>
+                  <div className="progress-track"><div className="progress-fill orange-fill" style={{ width: '80%' }} /></div>
+                </div>
+
+                <div className="stat-card">
+                  <div className="stat-top"><span>Monthly expenses</span><div className="stat-icon blue"><Wallet size={20} /></div></div>
+                  <div className="stat-value">₹2,450</div>
+                  <div className="stat-foot"><span>Budget remaining</span><span className="positive">₹1,550</span></div>
+                  <div className="progress-track"><div className="progress-fill blue-fill" style={{ width: '61%' }} /></div>
+                </div>
+              </section>
+
+              <section className="dashboard-grid">
+                <div className="panel tasks-panel">
+                  <div className="panel-heading">
+                    <div><h2>Today's tasks</h2><p>Keep your momentum going.</p></div>
+                    <button className="text-button" onClick={() => setActivePage('Planner')}>View all <span>→</span></button>
+                  </div>
+
+                  {tasksError && (
+                    <div className="tasks-error-banner" role="alert">
+                      <div className="tasks-error-text">
+                        <AlertCircle size={15} />
+                        <span>{tasksError}</span>
+                      </div>
+                      <button type="button" className="retry-tasks-btn" onClick={loadTasks}>
+                        <RefreshCw size={11} /> Retry
                       </button>
-                      <div className="task-details"><strong>{task.title}</strong><span>{task.subject}</span></div>
-                      <span className="task-time"><Clock size={14} /> {task.time}</span>
                     </div>
-                  ))}
-                </div>
-              )}
+                  )}
 
-              <button className="add-task-button" onClick={openModal}>+ Add new task</button>
-            </div>
+                  {tasksLoading ? (
+                    <div className="tasks-status-message">
+                      <Loader2 size={18} className="spin-icon" />
+                      <span>Loading tasks...</span>
+                    </div>
+                  ) : tasks.length === 0 ? (
+                    <div className="tasks-empty-message">
+                      <ClipboardCheck size={24} />
+                      <p>No tasks scheduled for today. Add one below!</p>
+                    </div>
+                  ) : (
+                    <div className="task-list">
+                      {tasks.map((task) => (
+                        <div className="task-row" key={task.id}>
+                          <button
+                            type="button"
+                            className={`task-check ${task.done ? 'task-done' : ''}`}
+                            onClick={() => toggleTask(task.id)}
+                            disabled={deletingTaskId === task.id}
+                            aria-label={`Mark "${task.title}" as ${task.done ? 'incomplete' : 'complete'}`}
+                            role="checkbox"
+                            aria-checked={task.done}
+                          >
+                            {task.done && <CheckCircle2 size={17} />}
+                          </button>
+                          <div className="task-details"><strong>{task.title}</strong><span>{task.subject}</span></div>
+                          <span className="task-time"><Clock size={14} /> {task.time}</span>
+                          <div className="task-actions">
+                            <button
+                              type="button"
+                              className="task-action-btn edit-btn"
+                              onClick={() => openEditModal(task)}
+                              disabled={deletingTaskId === task.id}
+                              title="Edit task"
+                              aria-label={`Edit "${task.title}"`}
+                            >
+                              <Pencil size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              className="task-action-btn delete-btn"
+                              onClick={() => handleDeleteTask(task)}
+                              disabled={deletingTaskId !== null}
+                              title="Delete task"
+                              aria-label={`Delete "${task.title}"`}
+                            >
+                              {deletingTaskId === task.id ? (
+                                <Loader2 size={14} className="spin-icon" />
+                              ) : (
+                                <Trash2 size={14} />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
-            <div className="panel schedule-panel">
-              <div className="panel-heading">
-                <div><h2>Upcoming classes</h2><p>Your next sessions.</p></div>
-                <button className="text-button" onClick={() => setActivePage('Timetable')}>Timetable <span>→</span></button>
-              </div>
-              <div className="class-list">
-                <div className="class-row">
-                  <div className="class-time">09:10<span>AM</span></div>
-                  <div className="class-color purple-line" />
-                  <div className="class-details"><strong>Data Structures</strong><span>Lecture · Room 204</span></div>
-                  <span className="class-tag">DSA</span>
+                  <button className="add-task-button" onClick={openModal}>+ Add new task</button>
                 </div>
-                <div className="class-row">
-                  <div className="class-time">11:10<span>AM</span></div>
-                  <div className="class-color green-line" />
-                  <div className="class-details"><strong>Database Systems</strong><span>Lecture · Room 108</span></div>
-                  <span className="class-tag">DBMS</span>
-                </div>
-                <div className="class-row">
-                  <div className="class-time">02:10<span>PM</span></div>
-                  <div className="class-color orange-line" />
-                  <div className="class-details"><strong>Web Development</strong><span>Practical · Lab 3</span></div>
-                  <span className="class-tag">WDF</span>
-                </div>
-              </div>
-            </div>
-          </section>
 
-          <section className="bottom-grid">
-            <div className="panel focus-panel">
-              <div className="focus-icon"><BookOpen size={21} /></div>
-              <div><h2>Make time for focused learning</h2><p>Set aside a little time today to move closer to your goals.</p></div>
-              <button onClick={() => setActivePage('My Studies')}>Explore studies <span>→</span></button>
-            </div>
-            <div className="tip-card">
-              <div className="tip-symbol">✦</div>
-              <div><span>DAILY REMINDER</span><p>Consistency beats intensity. A little progress every day adds up.</p></div>
-            </div>
-          </section>
+                <div className="panel schedule-panel">
+                  <div className="panel-heading">
+                    <div><h2>Upcoming classes</h2><p>Your next sessions.</p></div>
+                    <button className="text-button" onClick={() => setActivePage('Timetable')}>Timetable <span>→</span></button>
+                  </div>
+                  <div className="class-list">
+                    <div className="class-row">
+                      <div className="class-time">09:10<span>AM</span></div>
+                      <div className="class-color purple-line" />
+                      <div className="class-details"><strong>Data Structures</strong><span>Lecture · Room 204</span></div>
+                      <span className="class-tag">DSA</span>
+                    </div>
+                    <div className="class-row">
+                      <div className="class-time">11:10<span>AM</span></div>
+                      <div className="class-color green-line" />
+                      <div className="class-details"><strong>Database Systems</strong><span>Lecture · Room 108</span></div>
+                      <span className="class-tag">DBMS</span>
+                    </div>
+                    <div className="class-row">
+                      <div className="class-time">02:10<span>PM</span></div>
+                      <div className="class-color orange-line" />
+                      <div className="class-details"><strong>Web Development</strong><span>Practical · Lab 3</span></div>
+                      <span className="class-tag">WDF</span>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section className="bottom-grid">
+                <div className="panel focus-panel">
+                  <div className="focus-icon"><BookOpen size={21} /></div>
+                  <div><h2>Make time for focused learning</h2><p>Set aside a little time today to move closer to your goals.</p></div>
+                  <button onClick={() => setActivePage('My Studies')}>Explore studies <span>→</span></button>
+                </div>
+                <div className="tip-card">
+                  <div className="tip-symbol">✦</div>
+                  <div><span>DAILY REMINDER</span><p>Consistency beats intensity. A little progress every day adds up.</p></div>
+                </div>
+              </section>
+            </>
+          )}
 
           <footer className="footer"><span>© 2026 UniFlow</span><span>Built for students, one step at a time.</span></footer>
         </div>
       </main>
 
-      {/* Task Creation Modal */}
+      {/* Task Creation / Edit Modal */}
       {isModalOpen && (
         <div
           className="task-modal-backdrop"
@@ -555,20 +668,21 @@ function Dashboard() {
           >
             <div className="task-modal-header">
               <div>
-                <h2 id="modal-title">Add New Task</h2>
-                <p>Create a task for today's schedule.</p>
+                <h2 id="modal-title">{editingTask ? 'Edit Task' : 'Add New Task'}</h2>
+                <p>{editingTask ? 'Update your task details.' : "Create a task for today's schedule."}</p>
               </div>
               <button
                 type="button"
                 className="task-modal-close"
                 onClick={closeModal}
+                disabled={submittingTask}
                 aria-label="Close modal"
               >
                 <X size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleAddTask} className="task-form">
+            <form onSubmit={handleTaskSubmit} className="task-form">
               {taskFormError && (
                 <div className="form-alert-error" role="alert">
                   <AlertCircle size={15} />
@@ -639,10 +753,10 @@ function Dashboard() {
                 >
                   {submittingTask ? (
                     <span className="btn-spinner">
-                      <Loader2 size={15} className="spin-icon" /> Adding...
+                      <Loader2 size={15} className="spin-icon" /> {editingTask ? 'Saving...' : 'Adding...'}
                     </span>
                   ) : (
-                    'Add Task'
+                    editingTask ? 'Save Changes' : 'Add Task'
                   )}
                 </button>
               </div>
