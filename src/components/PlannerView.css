@@ -341,5 +341,10 @@
     width: 100%;
     justify-content: center;
   }
+
+  .planner-task-overdue {
+    padding-left: 10px;
+    padding-right: 8px;
+  }
 }
 

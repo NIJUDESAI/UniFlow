@@ -27,6 +27,7 @@ import { useAuth } from './context/AuthContext.jsx'
 import AuthView from './components/AuthView.jsx'
 import PlannerView from './components/PlannerView.jsx'
 import DashboardInsights from './components/DashboardInsights.jsx'
+import { extractIsoDate, formatDueDate } from './utils/dateUtils.js'
 import {
   fetchTasks,
   createTask as apiCreateTask,
@@ -45,35 +46,6 @@ function getInitials(name) {
   const parts = name.trim().split(/\s+/)
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
-}
-
-/**
- * Formats a stored dueDate into YYYY-MM-DD for <input type="date">
- * without timezone-related off-by-one-day shifts.
- */
-function formatDateForInput(dueDate) {
-  if (!dueDate) return ''
-  if (typeof dueDate === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dueDate)) {
-    return dueDate.slice(0, 10)
-  }
-  const parsed = new Date(dueDate)
-  if (isNaN(parsed.getTime())) return ''
-  return parsed.toISOString().slice(0, 10)
-}
-
-/**
- * Formats a stored dueDate for display (e.g., "Dec 16") or returns "No due date".
- */
-function formatDueDateLabel(dueDate) {
-  const isoDate = formatDateForInput(dueDate)
-  if (!isoDate) return 'No due date'
-  const [year, month, day] = isoDate.split('-').map(Number)
-  const utcDate = new Date(Date.UTC(year, month - 1, day))
-  return utcDate.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC'
-  })
 }
 
 /**
@@ -166,6 +138,7 @@ function Dashboard() {
 
   const totalTasks = tasks.length
   const completedTasks = tasks.filter((task) => task.done).length
+  const pendingTasksCount = tasks.filter((task) => !task.done).length
   const safeCompletedTasks = Math.min(completedTasks, totalTasks)
   const completionPercentage =
     totalTasks > 0 ? Math.min(100, Math.round((safeCompletedTasks / totalTasks) * 100)) : 0
@@ -224,15 +197,14 @@ function Dashboard() {
     setTaskTitle(task.title || '')
     setTaskSubject(task.subject || '')
     setTaskTime(task.time || '')
-    setTaskDueDate(formatDateForInput(task.dueDate))
+    setTaskDueDate(extractIsoDate(task.dueDate))
     setTaskPriority(task.priority || 'Medium')
     setTitleError('')
     setTaskFormError(null)
     setIsModalOpen(true)
   }
 
-  const closeModal = () => {
-    if (submittingTask) return
+  const resetModalState = () => {
     setIsModalOpen(false)
     setEditingTask(null)
     setTaskTitle('')
@@ -242,6 +214,11 @@ function Dashboard() {
     setTaskPriority('Medium')
     setTitleError('')
     setTaskFormError(null)
+  }
+
+  const closeModal = () => {
+    if (submittingTask) return
+    resetModalState()
   }
 
   // Handle creating or editing a task
@@ -285,19 +262,11 @@ function Dashboard() {
         const newTask = await apiCreateTask(payload, token)
         setTasks((prevTasks) => [...prevTasks, newTask])
       }
-      setIsModalOpen(false)
-      setEditingTask(null)
-      setTaskTitle('')
-      setTaskSubject('')
-      setTaskTime('')
-      setTaskDueDate('')
-      setTaskPriority('Medium')
-      setTitleError('')
+      resetModalState()
       setTasksError(null)
     } catch (error) {
       if (error?.status === 401 || error?.status === 403) {
-        setIsModalOpen(false)
-        setEditingTask(null)
+        resetModalState()
         logout()
         return
       }
@@ -339,15 +308,7 @@ function Dashboard() {
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && isModalOpen && !submittingTask) {
-        setIsModalOpen(false)
-        setEditingTask(null)
-        setTaskTitle('')
-        setTaskSubject('')
-        setTaskTime('')
-        setTaskDueDate('')
-        setTaskPriority('Medium')
-        setTitleError('')
-        setTaskFormError(null)
+        resetModalState()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
@@ -384,7 +345,9 @@ function Dashboard() {
               >
                 <Icon size={19} />
                 <span>{item.name}</span>
-                {item.name === 'Assignments' && <span className="nav-count">3</span>}
+                {item.name === 'Planner' && pendingTasksCount > 0 && (
+                  <span className="nav-count">{pendingTasksCount}</span>
+                )}
               </button>
             )
           })}
@@ -416,26 +379,6 @@ function Dashboard() {
               onClick={logout}
               title="Log out of your workspace"
               aria-label="Log out"
-              style={{
-                background: 'none',
-                border: 'none',
-                padding: '6px',
-                color: '#9292a6',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: '6px',
-                transition: 'color 0.15s, background 0.15s'
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.color = '#c53030'
-                e.currentTarget.style.background = '#fff5f5'
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.color = '#9292a6'
-                e.currentTarget.style.background = 'none'
-              }}
             >
               <LogOut size={17} />
             </button>
@@ -621,7 +564,7 @@ function Dashboard() {
                                 {task.priority || 'Medium'}
                               </span>
                               <span className="task-due-label">
-                                {formatDueDateLabel(task.dueDate)}
+                                {formatDueDate(task.dueDate, { includeYear: false })}
                               </span>
                             </div>
                           </div>
@@ -864,23 +807,9 @@ function App() {
   // Full-page loading screen while verifying stored session token
   if (isLoading) {
     return (
-      <div
-        style={{
-          minHeight: '100vh',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '14px',
-          background: '#f7f8fc',
-          color: '#7663e9',
-          fontFamily: "'DM Sans', sans-serif"
-        }}
-      >
+      <div className="app-loading-screen">
         <Loader2 size={36} className="spin-icon" />
-        <p style={{ margin: 0, fontSize: '14px', fontWeight: 600, color: '#4a4968' }}>
-          Loading your workspace...
-        </p>
+        <p>Loading your workspace...</p>
       </div>
     )
   }

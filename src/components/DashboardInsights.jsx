@@ -1,33 +1,6 @@
 import { BarChart3, CheckCircle2, Clock, AlertTriangle, TrendingUp } from 'lucide-react'
 import './DashboardInsights.css'
-
-/**
- * Formats a Date object as a local YYYY-MM-DD calendar date string.
- */
-function getLocalIsoDate(date) {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-/**
- * Extracts a validated YYYY-MM-DD string from a dueDate value, or '' if missing/invalid.
- */
-function extractDueIsoDate(dueDate) {
-  if (!dueDate) return ''
-  if (typeof dueDate === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dueDate)) {
-    const iso = dueDate.slice(0, 10)
-    const check = new Date(`${iso}T00:00:00Z`)
-    if (!isNaN(check.getTime()) && check.toISOString().slice(0, 10) === iso) {
-      return iso
-    }
-    return ''
-  }
-  const parsed = new Date(dueDate)
-  if (isNaN(parsed.getTime())) return ''
-  return parsed.toISOString().slice(0, 10)
-}
+import { extractIsoDate, getLocalIsoDate } from '../utils/dateUtils.js'
 
 /**
  * Presentational Dashboard Insights component.
@@ -46,7 +19,7 @@ export function DashboardInsights({ tasks = [] }) {
 
   const overdueTasks = tasks.filter((task) => {
     if (task.done) return false
-    const dueIso = extractDueIsoDate(task.dueDate)
+    const dueIso = extractIsoDate(task.dueDate)
     return Boolean(dueIso) && dueIso < todayIso
   }).length
 

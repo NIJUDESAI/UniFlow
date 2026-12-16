@@ -14,67 +14,12 @@ import {
   Filter
 } from 'lucide-react'
 import './PlannerView.css'
-
-/**
- * Extracts a validated YYYY-MM-DD string from a dueDate value, or '' if missing/invalid.
- */
-function extractIsoDate(dueDate) {
-  if (!dueDate) return ''
-  if (typeof dueDate === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dueDate)) {
-    const iso = dueDate.slice(0, 10)
-    const check = new Date(`${iso}T00:00:00Z`)
-    if (!isNaN(check.getTime()) && check.toISOString().slice(0, 10) === iso) {
-      return iso
-    }
-    return ''
-  }
-  const parsed = new Date(dueDate)
-  if (isNaN(parsed.getTime())) return ''
-  return parsed.toISOString().slice(0, 10)
-}
-
-/**
- * Returns today's local calendar date as YYYY-MM-DD.
- */
-function getTodayLocalIsoDate() {
-  const now = new Date()
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-/**
- * Formats a stored dueDate safely without timezone off-by-one-day shifts.
- * Returns "No due date" when missing.
- */
-function formatDueDate(dueDate) {
-  const isoDate = extractIsoDate(dueDate)
-  if (!isoDate) return 'No due date'
-  const [year, month, day] = isoDate.split('-').map(Number)
-  const utcDate = new Date(Date.UTC(year, month - 1, day))
-  return utcDate.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC'
-  })
-}
-
-/**
- * Formats the backend-generated createdAt timestamp into a readable date.
- * Returns "Not available" for legacy tasks missing createdAt.
- */
-function formatCreatedDate(createdAt) {
-  if (!createdAt) return 'Not available'
-  const parsed = new Date(createdAt)
-  if (isNaN(parsed.getTime())) return 'Not available'
-  return parsed.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric'
-  })
-}
+import {
+  extractIsoDate,
+  getLocalIsoDate,
+  formatDueDate,
+  formatCreatedDate
+} from '../utils/dateUtils.js'
 
 /**
  * Dedicated Planner page displaying all tasks for the authenticated student
@@ -103,7 +48,7 @@ export function PlannerView({
     totalCount > 0 ? Math.min(100, Math.round((completedCount / totalCount) * 100)) : 0
 
   const normalizedQuery = searchQuery.trim().toLowerCase()
-  const todayIsoDate = getTodayLocalIsoDate()
+  const todayIsoDate = getLocalIsoDate()
 
   const filteredTasks = tasks.filter((task) => {
     if (statusFilter === 'pending' && task.done) return false

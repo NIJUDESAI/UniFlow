@@ -218,6 +218,24 @@ input:focus-visible {
   color: #9292a6;
 }
 
+.profile-logout-btn {
+  background: none;
+  border: none;
+  padding: 6px;
+  color: #9292a6;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  transition: color 0.15s, background 0.15s;
+}
+
+.profile-logout-btn:hover {
+  color: #c53030;
+  background: #fff5f5;
+}
+
 .main-content {
   margin-left: 250px;
   min-height: 100vh;
@@ -1140,6 +1158,41 @@ input:focus-visible {
   }
 }
 
+@media (max-width: 480px) {
+  .task-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .task-check {
+    margin-top: 2px;
+  }
+
+  .task-details {
+    flex: 1 1 calc(100% - 34px);
+    min-width: 0;
+  }
+
+  .task-details strong {
+    word-break: break-word;
+  }
+
+  .task-time {
+    margin-left: 29px;
+    font-size: 9.5px;
+  }
+
+  .task-actions {
+    margin-left: auto;
+  }
+
+  .task-action-btn {
+    width: 32px;
+    height: 32px;
+  }
+}
+
 @media (max-width: 390px) {
   .top-avatar {
     display: none;
@@ -1491,4 +1544,23 @@ input:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+.app-loading-screen {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: #f7f8fc;
+  color: #7663e9;
+  font-family: 'DM Sans', sans-serif;
+}
+
+.app-loading-screen p {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #4a4968;
 }
