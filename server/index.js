@@ -7,6 +7,7 @@ import { connectDB, getDbStatus } from './db.js'
 import { seedTasksToMongoIfEmpty } from './storage/taskStorage.js'
 import taskRoutes from './routes/tasks.js'
 import authRoutes from './routes/auth.js'
+import attendanceRoutes from './routes/attendance.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -49,6 +50,9 @@ app.use('/api/auth', authRoutes)
 
 // Task API routes
 app.use('/api/tasks', taskRoutes)
+
+// Attendance API routes
+app.use('/api/attendance', attendanceRoutes)
 
 // Connect to MongoDB Atlas, seed initial tasks if needed, and start server
 async function startServer() {
