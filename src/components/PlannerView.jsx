@@ -16,19 +16,41 @@ import {
 import './PlannerView.css'
 
 /**
+ * Extracts a validated YYYY-MM-DD string from a dueDate value, or '' if missing/invalid.
+ */
+function extractIsoDate(dueDate) {
+  if (!dueDate) return ''
+  if (typeof dueDate === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dueDate)) {
+    const iso = dueDate.slice(0, 10)
+    const check = new Date(`${iso}T00:00:00Z`)
+    if (!isNaN(check.getTime()) && check.toISOString().slice(0, 10) === iso) {
+      return iso
+    }
+    return ''
+  }
+  const parsed = new Date(dueDate)
+  if (isNaN(parsed.getTime())) return ''
+  return parsed.toISOString().slice(0, 10)
+}
+
+/**
+ * Returns today's local calendar date as YYYY-MM-DD.
+ */
+function getTodayLocalIsoDate() {
+  const now = new Date()
+  const year = now.getFullYear()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+/**
  * Formats a stored dueDate safely without timezone off-by-one-day shifts.
  * Returns "No due date" when missing.
  */
 function formatDueDate(dueDate) {
-  if (!dueDate) return 'No due date'
-  let isoDate
-  if (typeof dueDate === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dueDate)) {
-    isoDate = dueDate.slice(0, 10)
-  } else {
-    const parsed = new Date(dueDate)
-    if (isNaN(parsed.getTime())) return 'No due date'
-    isoDate = parsed.toISOString().slice(0, 10)
-  }
+  const isoDate = extractIsoDate(dueDate)
+  if (!isoDate) return 'No due date'
   const [year, month, day] = isoDate.split('-').map(Number)
   const utcDate = new Date(Date.UTC(year, month - 1, day))
   return utcDate.toLocaleDateString('en-US', {
@@ -71,6 +93,8 @@ export function PlannerView({
 }) {
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('all') // 'all' | 'pending' | 'completed'
+  const [priorityFilter, setPriorityFilter] = useState('all') // 'all' | 'High' | 'Medium' | 'Low'
+  const [sortOrder, setSortOrder] = useState('default') // 'default' | 'earliest' | 'latest'
 
   const totalCount = tasks.length
   const completedCount = tasks.filter((task) => task.done).length
@@ -79,10 +103,14 @@ export function PlannerView({
     totalCount > 0 ? Math.min(100, Math.round((completedCount / totalCount) * 100)) : 0
 
   const normalizedQuery = searchQuery.trim().toLowerCase()
+  const todayIsoDate = getTodayLocalIsoDate()
 
   const filteredTasks = tasks.filter((task) => {
     if (statusFilter === 'pending' && task.done) return false
     if (statusFilter === 'completed' && !task.done) return false
+
+    const effectivePriority = task.priority || 'Medium'
+    if (priorityFilter !== 'all' && effectivePriority !== priorityFilter) return false
 
     if (normalizedQuery) {
       const titleMatch = (task.title || '').toLowerCase().includes(normalizedQuery)
@@ -93,11 +121,31 @@ export function PlannerView({
     return true
   })
 
-  const hasActiveFilters = statusFilter !== 'all' || normalizedQuery.length > 0
+  const displayedTasks =
+    sortOrder === 'default'
+      ? filteredTasks
+      : [...filteredTasks].sort((a, b) => {
+          const aIso = extractIsoDate(a.dueDate)
+          const bIso = extractIsoDate(b.dueDate)
+          if (!aIso && !bIso) return 0
+          if (!aIso) return 1
+          if (!bIso) return -1
+          return sortOrder === 'earliest'
+            ? aIso.localeCompare(bIso)
+            : bIso.localeCompare(aIso)
+        })
+
+  const hasActiveFilters =
+    statusFilter !== 'all' ||
+    priorityFilter !== 'all' ||
+    sortOrder !== 'default' ||
+    normalizedQuery.length > 0
 
   const handleClearFilters = () => {
     setSearchQuery('')
     setStatusFilter('all')
+    setPriorityFilter('all')
+    setSortOrder('default')
   }
 
   return (
@@ -151,6 +199,31 @@ export function PlannerView({
                 <X size={14} />
               </button>
             )}
+          </div>
+
+          <div className="planner-controls-group">
+            <select
+              className="planner-select"
+              value={priorityFilter}
+              onChange={(e) => setPriorityFilter(e.target.value)}
+              aria-label="Filter tasks by priority"
+            >
+              <option value="all">All Priorities</option>
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+
+            <select
+              className="planner-select"
+              value={sortOrder}
+              onChange={(e) => setSortOrder(e.target.value)}
+              aria-label="Sort tasks by due date"
+            >
+              <option value="default">Default Order</option>
+              <option value="earliest">Due Date: Earliest First</option>
+              <option value="latest">Due Date: Latest First</option>
+            </select>
           </div>
 
           <div className="planner-filter-tabs" role="tablist" aria-label="Filter tasks by status">
@@ -233,12 +306,12 @@ export function PlannerView({
               <Plus size={14} /> Add your first task
             </button>
           </div>
-        ) : filteredTasks.length === 0 ? (
+        ) : displayedTasks.length === 0 ? (
           <div className="tasks-empty-message planner-empty-state">
             <Filter size={26} />
             <p className="planner-empty-title">No tasks match your filters</p>
             <p className="planner-empty-subtitle">
-              Try adjusting your search query or switching to a different status tab.
+              Try adjusting your search query or switching to a different filter.
             </p>
             {hasActiveFilters && (
               <button
@@ -252,11 +325,15 @@ export function PlannerView({
           </div>
         ) : (
           <div className="task-list planner-task-list">
-            {filteredTasks.map((task) => (
-              <div
-                className={`task-row planner-task-row ${task.done ? 'planner-task-completed' : ''}`}
-                key={task.id}
-              >
+            {displayedTasks.map((task) => {
+              const dueIso = extractIsoDate(task.dueDate)
+              const isOverdue = !task.done && Boolean(dueIso) && dueIso < todayIsoDate
+
+              return (
+                <div
+                  className={`task-row planner-task-row ${task.done ? 'planner-task-completed' : ''} ${isOverdue ? 'planner-task-overdue' : ''}`}
+                  key={task.id}
+                >
                 <button
                   type="button"
                   className={`task-check ${task.done ? 'task-done' : ''}`}
@@ -284,6 +361,9 @@ export function PlannerView({
                     <span className="planner-date-text">
                       Due: {formatDueDate(task.dueDate)}
                     </span>
+                    {isOverdue && (
+                      <span className="planner-overdue-badge">Overdue</span>
+                    )}
                     <span className="planner-date-text">
                       Created: {formatCreatedDate(task.createdAt)}
                     </span>
@@ -321,7 +401,8 @@ export function PlannerView({
                   </button>
                 </div>
               </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </section>
