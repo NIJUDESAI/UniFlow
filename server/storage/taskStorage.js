@@ -1,7 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import Task from '../models/Task.js'
+import Task, { VALID_PRIORITIES } from '../models/Task.js'
 import { isDbConnected } from '../db.js'
 
 const __filename = fileURLToPath(import.meta.url)
@@ -57,6 +57,37 @@ export async function seedTasksToMongoIfEmpty() {
 }
 
 /**
+ * Normalize a task document/object for consistent API responses,
+ * applying safe defaults for legacy tasks missing new fields.
+ * @param {object} task
+ * @returns {object}
+ */
+function formatTask(task) {
+  return {
+    id: task.id,
+    title: task.title,
+    subject: task.subject || 'General',
+    time: task.time || 'Today',
+    done: Boolean(task.done),
+    dueDate: task.dueDate ?? null,
+    priority: VALID_PRIORITIES.includes(task.priority) ? task.priority : 'Medium',
+    createdAt: task.createdAt ?? null
+  }
+}
+
+/**
+ * Normalize an optional dueDate input into a Date instance or null.
+ * @param {string|Date|null|undefined} value
+ * @returns {Date|null}
+ */
+function normalizeDueDate(value) {
+  if (value === null || value === undefined) return null
+  if (typeof value === 'string' && value.trim() === '') return null
+  const parsed = new Date(value)
+  return isNaN(parsed.getTime()) ? null : parsed
+}
+
+/**
  * Return all tasks belonging strictly to the specified user.
  * Legacy tasks without a matching userId are never returned.
  * @param {string|mongoose.Types.ObjectId} userId
@@ -70,7 +101,7 @@ export async function getAllTasks(userId) {
   if (isDbConnected()) {
     try {
       const tasks = await Task.find({ userId }, { _id: 0, __v: 0 }).sort({ id: 1 }).lean()
-      return tasks
+      return tasks.map(formatTask)
     } catch (error) {
       console.error('[MongoDB] Failed to retrieve tasks from database, falling back to JSON storage:', error.message)
     }
@@ -80,19 +111,13 @@ export async function getAllTasks(userId) {
   const tasks = readTasks()
   return tasks
     .filter(t => t.userId && String(t.userId) === String(userId))
-    .map(t => ({
-      id: t.id,
-      title: t.title,
-      subject: t.subject,
-      time: t.time,
-      done: t.done
-    }))
+    .map(formatTask)
 }
 
 /**
  * Create and persist a new task for the authenticated user.
  * Generates an independent task ID sequence per user on the backend.
- * @param {{ title: string, subject?: string, time?: string, done?: boolean }} taskData
+ * @param {{ title: string, subject?: string, time?: string, done?: boolean, dueDate?: string|Date|null, priority?: string }} taskData
  * @param {string|mongoose.Types.ObjectId} userId
  * @returns {Promise<object>}
  */
@@ -101,7 +126,9 @@ export async function createTask(taskData, userId) {
     throw new Error('User ID is required to create a task')
   }
 
-  const { title, subject, time, done } = taskData || {}
+  const { title, subject, time, done, dueDate, priority } = taskData || {}
+  const normalizedDueDate = dueDate !== undefined ? normalizeDueDate(dueDate) : null
+  const normalizedPriority = VALID_PRIORITIES.includes(priority) ? priority : 'Medium'
 
   if (isDbConnected()) {
     try {
@@ -119,16 +146,12 @@ export async function createTask(taskData, userId) {
         title: title.trim(),
         subject: (subject && typeof subject === 'string' && subject.trim()) || 'General',
         time: (time && typeof time === 'string' && time.trim()) || 'Today',
-        done: Boolean(done)
+        done: Boolean(done),
+        dueDate: normalizedDueDate,
+        priority: normalizedPriority
       })
 
-      return {
-        id: created.id,
-        title: created.title,
-        subject: created.subject,
-        time: created.time,
-        done: created.done
-      }
+      return formatTask(created)
     } catch (error) {
       console.error('[MongoDB] Failed to create task in database, falling back to JSON storage:', error.message)
     }
@@ -152,19 +175,16 @@ export async function createTask(taskData, userId) {
     title: title.trim(),
     subject: (subject && typeof subject === 'string' && subject.trim()) || 'General',
     time: (time && typeof time === 'string' && time.trim()) || 'Today',
-    done: Boolean(done)
+    done: Boolean(done),
+    dueDate: normalizedDueDate ? normalizedDueDate.toISOString() : null,
+    priority: normalizedPriority,
+    createdAt: new Date().toISOString()
   }
 
   tasks.push(newTask)
   writeTasks(tasks)
 
-  return {
-    id: newTask.id,
-    title: newTask.title,
-    subject: newTask.subject,
-    time: newTask.time,
-    done: newTask.done
-  }
+  return formatTask(newTask)
 }
 
 /**
@@ -197,7 +217,7 @@ export async function updateTask(taskId, updates = {}, userId) {
         task.done = !task.done
       }
 
-      // Update descriptive fields if provided (never allow changing userId or id)
+      // Update descriptive fields if provided (never allow changing userId, id, or createdAt)
       if (updates.title && typeof updates.title === 'string' && updates.title.trim()) {
         task.title = updates.title.trim()
       }
@@ -207,16 +227,16 @@ export async function updateTask(taskId, updates = {}, userId) {
       if (updates.time && typeof updates.time === 'string') {
         task.time = updates.time.trim() || 'Today'
       }
+      if (updates.dueDate !== undefined) {
+        task.dueDate = normalizeDueDate(updates.dueDate)
+      }
+      if (updates.priority !== undefined && VALID_PRIORITIES.includes(updates.priority)) {
+        task.priority = updates.priority
+      }
 
       await task.save()
 
-      return {
-        id: task.id,
-        title: task.title,
-        subject: task.subject,
-        time: task.time,
-        done: task.done
-      }
+      return formatTask(task)
     } catch (error) {
       console.error(`[MongoDB] Failed to update task ${taskId} in database, falling back to JSON storage:`, error.message)
     }
@@ -249,16 +269,17 @@ export async function updateTask(taskId, updates = {}, userId) {
   if (updates.time && typeof updates.time === 'string') {
     tasks[taskIndex].time = updates.time.trim() || 'Today'
   }
+  if (updates.dueDate !== undefined) {
+    const normalizedDue = normalizeDueDate(updates.dueDate)
+    tasks[taskIndex].dueDate = normalizedDue ? normalizedDue.toISOString() : null
+  }
+  if (updates.priority !== undefined && VALID_PRIORITIES.includes(updates.priority)) {
+    tasks[taskIndex].priority = updates.priority
+  }
 
   writeTasks(tasks)
 
-  return {
-    id: tasks[taskIndex].id,
-    title: tasks[taskIndex].title,
-    subject: tasks[taskIndex].subject,
-    time: tasks[taskIndex].time,
-    done: tasks[taskIndex].done
-  }
+  return formatTask(tasks[taskIndex])
 }
 
 /**
@@ -280,13 +301,7 @@ export async function deleteTask(taskId, userId) {
         return null
       }
 
-      return {
-        id: deletedTask.id,
-        title: deletedTask.title,
-        subject: deletedTask.subject,
-        time: deletedTask.time,
-        done: deletedTask.done
-      }
+      return formatTask(deletedTask)
     } catch (error) {
       console.error(`[MongoDB] Failed to delete task ${taskId} from database, falling back to JSON storage:`, error.message)
     }
@@ -305,11 +320,5 @@ export async function deleteTask(taskId, userId) {
   const [removed] = tasks.splice(taskIndex, 1)
   writeTasks(tasks)
 
-  return {
-    id: removed.id,
-    title: removed.title,
-    subject: removed.subject,
-    time: removed.time,
-    done: removed.done
-  }
+  return formatTask(removed)
 }

@@ -16,6 +16,45 @@ import {
 import './PlannerView.css'
 
 /**
+ * Formats a stored dueDate safely without timezone off-by-one-day shifts.
+ * Returns "No due date" when missing.
+ */
+function formatDueDate(dueDate) {
+  if (!dueDate) return 'No due date'
+  let isoDate
+  if (typeof dueDate === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dueDate)) {
+    isoDate = dueDate.slice(0, 10)
+  } else {
+    const parsed = new Date(dueDate)
+    if (isNaN(parsed.getTime())) return 'No due date'
+    isoDate = parsed.toISOString().slice(0, 10)
+  }
+  const [year, month, day] = isoDate.split('-').map(Number)
+  const utcDate = new Date(Date.UTC(year, month - 1, day))
+  return utcDate.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC'
+  })
+}
+
+/**
+ * Formats the backend-generated createdAt timestamp into a readable date.
+ * Returns "Not available" for legacy tasks missing createdAt.
+ */
+function formatCreatedDate(createdAt) {
+  if (!createdAt) return 'Not available'
+  const parsed = new Date(createdAt)
+  if (isNaN(parsed.getTime())) return 'Not available'
+  return parsed.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric'
+  })
+}
+
+/**
  * Dedicated Planner page displaying all tasks for the authenticated student
  * with search, status filtering, and full task CRUD actions.
  */
@@ -238,6 +277,15 @@ export function PlannerView({
                     <span className="planner-subject-badge">{task.subject || 'General'}</span>
                     <span className={`planner-status-pill ${task.done ? 'done' : 'pending'}`}>
                       {task.done ? 'Completed' : 'Pending'}
+                    </span>
+                    <span className={`priority-badge priority-${(task.priority || 'Medium').toLowerCase()}`}>
+                      {task.priority || 'Medium'}
+                    </span>
+                    <span className="planner-date-text">
+                      Due: {formatDueDate(task.dueDate)}
+                    </span>
+                    <span className="planner-date-text">
+                      Created: {formatCreatedDate(task.createdAt)}
                     </span>
                   </div>
                 </div>

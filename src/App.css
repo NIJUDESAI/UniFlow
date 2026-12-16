@@ -713,6 +713,41 @@ input:focus-visible {
   color: #a0a0b2;
 }
 
+.task-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.priority-badge {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  line-height: 1.2;
+}
+
+.priority-high {
+  background: #fff1f2;
+  color: #c53030;
+}
+
+.priority-medium {
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.priority-low {
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.task-due-label {
+  font-size: 9.5px;
+  color: #8c8ba0;
+}
+
 .task-time {
   display: flex;
   align-items: center;
@@ -1206,6 +1241,12 @@ input:focus-visible {
   gap: 6px;
 }
 
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
 .form-group label {
   font-size: 11px;
   font-weight: 700;
@@ -1324,6 +1365,10 @@ input:focus-visible {
 
   .modal-actions {
     flex-direction: column-reverse;
+  }
+
+  .form-row {
+    grid-template-columns: 1fr;
   }
 
   .btn-cancel,

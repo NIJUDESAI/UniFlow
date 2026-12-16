@@ -207,6 +207,11 @@
   color: #2c9671;
 }
 
+.planner-date-text {
+  font-size: 9.5px;
+  color: #8c8ba0;
+}
+
 /* Empty & Filtered States */
 .planner-empty-state {
   padding: 40px 16px;

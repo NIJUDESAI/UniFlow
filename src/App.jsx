@@ -47,6 +47,35 @@ function getInitials(name) {
 }
 
 /**
+ * Formats a stored dueDate into YYYY-MM-DD for <input type="date">
+ * without timezone-related off-by-one-day shifts.
+ */
+function formatDateForInput(dueDate) {
+  if (!dueDate) return ''
+  if (typeof dueDate === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dueDate)) {
+    return dueDate.slice(0, 10)
+  }
+  const parsed = new Date(dueDate)
+  if (isNaN(parsed.getTime())) return ''
+  return parsed.toISOString().slice(0, 10)
+}
+
+/**
+ * Formats a stored dueDate for display (e.g., "Dec 16") or returns "No due date".
+ */
+function formatDueDateLabel(dueDate) {
+  const isoDate = formatDateForInput(dueDate)
+  if (!isoDate) return 'No due date'
+  const [year, month, day] = isoDate.split('-').map(Number)
+  const utcDate = new Date(Date.UTC(year, month - 1, day))
+  return utcDate.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC'
+  })
+}
+
+/**
  * Authenticated Student Dashboard.
  * Rendered when the student has an active verified session.
  */
@@ -130,6 +159,8 @@ function Dashboard() {
   const [taskTitle, setTaskTitle] = useState('')
   const [taskSubject, setTaskSubject] = useState('')
   const [taskTime, setTaskTime] = useState('')
+  const [taskDueDate, setTaskDueDate] = useState('')
+  const [taskPriority, setTaskPriority] = useState('Medium')
   const [titleError, setTitleError] = useState('')
 
   const totalTasks = tasks.length
@@ -180,6 +211,8 @@ function Dashboard() {
     setTaskTitle('')
     setTaskSubject('')
     setTaskTime('')
+    setTaskDueDate('')
+    setTaskPriority('Medium')
     setTitleError('')
     setTaskFormError(null)
     setIsModalOpen(true)
@@ -190,6 +223,8 @@ function Dashboard() {
     setTaskTitle(task.title || '')
     setTaskSubject(task.subject || '')
     setTaskTime(task.time || '')
+    setTaskDueDate(formatDateForInput(task.dueDate))
+    setTaskPriority(task.priority || 'Medium')
     setTitleError('')
     setTaskFormError(null)
     setIsModalOpen(true)
@@ -202,6 +237,8 @@ function Dashboard() {
     setTaskTitle('')
     setTaskSubject('')
     setTaskTime('')
+    setTaskDueDate('')
+    setTaskPriority('Medium')
     setTitleError('')
     setTaskFormError(null)
   }
@@ -230,6 +267,8 @@ function Dashboard() {
       title: trimmedTitle,
       subject: taskSubject.trim() || 'General',
       time: taskTime.trim() || 'Today',
+      dueDate: taskDueDate ? taskDueDate : null,
+      priority: taskPriority || 'Medium',
       done: editingTask ? Boolean(editingTask.done) : false
     }
 
@@ -250,6 +289,8 @@ function Dashboard() {
       setTaskTitle('')
       setTaskSubject('')
       setTaskTime('')
+      setTaskDueDate('')
+      setTaskPriority('Medium')
       setTitleError('')
       setTasksError(null)
     } catch (error) {
@@ -302,6 +343,8 @@ function Dashboard() {
         setTaskTitle('')
         setTaskSubject('')
         setTaskTime('')
+        setTaskDueDate('')
+        setTaskPriority('Medium')
         setTitleError('')
         setTaskFormError(null)
       }
@@ -569,7 +612,18 @@ function Dashboard() {
                           >
                             {task.done && <CheckCircle2 size={17} />}
                           </button>
-                          <div className="task-details"><strong>{task.title}</strong><span>{task.subject}</span></div>
+                          <div className="task-details">
+                            <strong>{task.title}</strong>
+                            <div className="task-meta-row">
+                              <span>{task.subject}</span>
+                              <span className={`priority-badge priority-${(task.priority || 'Medium').toLowerCase()}`}>
+                                {task.priority || 'Medium'}
+                              </span>
+                              <span className="task-due-label">
+                                {formatDueDateLabel(task.dueDate)}
+                              </span>
+                            </div>
+                          </div>
                           <span className="task-time"><Clock size={14} /> {task.time}</span>
                           <div className="task-actions">
                             <button
@@ -735,6 +789,35 @@ function Dashboard() {
                   disabled={submittingTask}
                   onChange={(e) => setTaskTime(e.target.value)}
                 />
+              </div>
+
+              <div className="form-row">
+                <div className="form-group">
+                  <label htmlFor="task-due-date">Due Date</label>
+                  <input
+                    id="task-due-date"
+                    type="date"
+                    className="form-input"
+                    value={taskDueDate}
+                    disabled={submittingTask}
+                    onChange={(e) => setTaskDueDate(e.target.value)}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="task-priority">Priority</label>
+                  <select
+                    id="task-priority"
+                    className="form-input"
+                    value={taskPriority}
+                    disabled={submittingTask}
+                    onChange={(e) => setTaskPriority(e.target.value)}
+                  >
+                    <option value="High">High</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Low">Low</option>
+                  </select>
+                </div>
               </div>
 
               <div className="modal-actions">
