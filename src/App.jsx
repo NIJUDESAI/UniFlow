@@ -26,6 +26,7 @@ import {
 import { useAuth } from './context/AuthContext.jsx'
 import AuthView from './components/AuthView.jsx'
 import PlannerView from './components/PlannerView.jsx'
+import DashboardInsights from './components/DashboardInsights.jsx'
 import {
   fetchTasks,
   createTask as apiCreateTask,
@@ -686,6 +687,8 @@ function Dashboard() {
                   </div>
                 </div>
               </section>
+
+              <DashboardInsights tasks={tasks} />
 
               <section className="bottom-grid">
                 <div className="panel focus-panel">

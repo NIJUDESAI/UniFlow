@@ -1,0 +1,274 @@
+/* DashboardInsights.css - Scoped styling for UniFlow Dashboard Insights */
+
+.insights-panel {
+  margin-bottom: 19px;
+}
+
+.insights-heading {
+  margin-bottom: 16px;
+}
+
+.insights-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: #f0edff;
+  color: #6c59df;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Summary Metric Cards */
+.insights-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.insights-metric-card {
+  padding: 13px 14px;
+  border-radius: 11px;
+  background: #fafafe;
+  border: 1px solid #efeff6;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.insights-metric-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  color: #85859a;
+  font-weight: 500;
+}
+
+.insights-metric-value {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  color: #24243b;
+}
+
+.insights-value-overdue {
+  color: #c53030;
+}
+
+.insights-icon-green {
+  color: #38a986;
+}
+
+.insights-icon-purple {
+  color: #7b68ee;
+}
+
+.insights-icon-red {
+  color: #ef4444;
+}
+
+/* Details Grid: Progress/Priority + Weekly Chart */
+.insights-details-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.insights-subcard {
+  padding: 16px;
+  border-radius: 12px;
+  background: #fafafe;
+  border: 1px solid #efeff6;
+  display: flex;
+  flex-direction: column;
+}
+
+.insights-subcard-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.insights-subcard-header h3 {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 12.5px;
+  font-weight: 700;
+  margin: 0;
+  color: #24243b;
+}
+
+.insights-subcard-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: #8c8ba0;
+  font-weight: 600;
+}
+
+.insights-progress-track {
+  height: 7px;
+  margin-bottom: 16px;
+}
+
+.insights-priority-title {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  margin: 0 0 10px;
+  color: #24243b;
+}
+
+.insights-priority-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.insights-priority-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.insights-priority-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #4a4962;
+}
+
+.insights-fill-high {
+  background: #ef4444;
+}
+
+.insights-fill-medium {
+  background: #f59e0b;
+}
+
+.insights-fill-low {
+  background: #3b82f6;
+}
+
+/* Weekly 7-Day CSS Bar Chart */
+.insights-weekly-empty {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 26px 12px;
+  text-align: center;
+  color: #9897aa;
+  font-size: 11px;
+}
+
+.insights-weekly-empty p {
+  margin: 0;
+}
+
+.insights-weekly-chart {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  align-items: end;
+  height: 120px;
+  padding-top: 8px;
+}
+
+.insights-bar-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  height: 100%;
+}
+
+.insights-bar-count {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #6c59df;
+}
+
+.insights-bar-track {
+  width: 100%;
+  max-width: 26px;
+  flex: 1;
+  background: #eceaf8;
+  border-radius: 6px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.insights-bar-fill {
+  width: 100%;
+  background: #9f91f3;
+  border-radius: 6px 6px 0 0;
+  display: flex;
+  align-items: flex-end;
+  transition: height 0.25s ease;
+}
+
+.insights-bar-done-fill {
+  width: 100%;
+  background: #55c5a0;
+}
+
+.insights-bar-label {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #8c8ba0;
+}
+
+.insights-chart-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  margin-top: 10px;
+  font-size: 10px;
+  color: #8c8ba0;
+}
+
+.insights-chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+.legend-dot.created {
+  background: #9f91f3;
+}
+
+.legend-dot.completed {
+  background: #55c5a0;
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 900px) {
+  .insights-details-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .insights-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
